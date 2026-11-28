@@ -150,6 +150,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
   </div>
 </header>
 
+<div id="apiBar" style="display:none;background:#3b2a05;border-bottom:1px solid #facc15;padding:10px 20px;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#fde68a">
+  <span id="apiBarTxt" style="flex:1;min-width:220px"></span>
+  <input type="text" id="apiBarInp" placeholder="https://xxxx.trycloudflare.com" style="flex:2;min-width:240px;background:#0f1115;border:1px solid #facc15;color:#fff;border-radius:6px;padding:7px 9px">
+  <button class="hbtn" onclick="saveApiBar()">Lưu và kết nối</button>
+</div>
 <div class="cam-tabs" id="camTabs"></div>
 <div id="fallBanner"><span class="pulse-dot"></span><span id="fallBannerText">CẢNH BÁO: PHÁT HIỆN TÉ NGÃ</span></div>
 
@@ -422,7 +427,7 @@ function setZoomUI(z){
 // ═══ LỊCH SỬ CẢNH BÁO ═══
 let _lastAlertCount=0;
 function loadAlerts(){
-  fetch(apiUrl('/alerts')).then(r=>r.json()).then(list=>{
+  fetch(apiUrl('/alerts')).then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>{
     const box=document.getElementById('alertList');
     const empty=document.getElementById('alertEmpty');
     if(list.length>_lastAlertCount && _lastAlertCount!==0) beep();
@@ -441,7 +446,7 @@ function loadAlerts(){
         <button class="alert-del" onclick="delAlert('${a.filename}')">✕</button>
       </div>`;
     }).join('');
-  });
+  }).catch(()=>{});
 }
 function delAlert(filename){
   fetch(apiUrl('/alerts/'+encodeURIComponent(filename)+'/delete'),{method:'DELETE'}).then(()=>loadAlerts()).catch(e=>{ console.warn('delAlert error', e); });
@@ -471,7 +476,7 @@ function renderTabs(force){
 }
 function pollCams(){
   return fetch(apiUrl('/cameras')).then(r=>{if(!r.ok)throw 0;return r.json()}).then(list=>{
-    cams=list;
+    cams=list; $('apiBar').style.display='none';
     if(!cams.some(c=>c.id===curCam) && (curCam||cams.length)){
       const s=localStorage.getItem('cam');
       selectCam(cams.some(c=>c.id===s)?s:((cams[0]||{}).id||''));
@@ -483,10 +488,17 @@ function pollCams(){
     fetch(apiUrl('/global')).then(r=>r.json()).then(g=>{ $('statUnique').textContent=g.unique_count; }).catch(()=>{});
   }).catch(()=>{
     $('dot').className='dot off'; $('sTxt').textContent='Không kết nối được API';
-    if(!_apiAsked){ _apiAsked=true; openSettings(); msg('Không kết nối được API. Nhập địa chỉ API (ví dụ link trycloudflare.com) rồi bấm Lưu.',1); }
+    $('apiBarTxt').textContent='⚠ Không kết nối được '+(API_BASE||'chính trang web này (chưa nhập địa chỉ API)')+'. Dán link trycloudflare.com của máy đang chạy app.py:';
+    if(!$('apiBarInp').value && document.activeElement!==$('apiBarInp')) $('apiBarInp').value=localStorage.getItem('api_base')||'';
+    $('apiBar').style.display='flex';
   });
 }
 
+function saveApiBar(){
+  const v=$('apiBarInp').value.trim().replace(/\/+$/,'');
+  if(!/^https?:\/\//.test(v)) return alert('Địa chỉ phải bắt đầu bằng https:// (ví dụ https://xxxx.trycloudflare.com)');
+  localStorage.setItem('api_base',v); location.href=location.pathname;
+}
 function msg(t,err){ const m=$('sMsg'); m.textContent=t; m.className='msg'+(err?' err':''); }
 function openSettings(){
   $('apiInp').value=localStorage.getItem('api_base')||''; $('tokInp').value=localStorage.getItem('admin_token')||'';
@@ -523,7 +535,7 @@ async function saveCam(){
   try{
     const r=await adminFetch(edit?'/cameras/'+edit:'/cameras',{method:edit?'PUT':'POST',body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));
-    if(!r.ok) return msg(d.error||('Lỗi '+r.status),1);
+    if(!r.ok) return msg(d.error||(r.status===404?'Không tìm thấy API'+(API_BASE?'':' (chưa nhập địa chỉ API)')+' — kiểm tra app.py bản mới đã chạy chưa.':'Lỗi '+r.status),1);
     resetForm(); msg('Đã lưu. Camera đang kết nối…');
     await pollCams(); if(!edit && d.id) selectCam(d.id);
   }catch(e){ msg('Không gọi được API — kiểm tra địa chỉ API ở trên.',1); }

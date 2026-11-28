@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fall Detection — Giám sát té ngã</title>
-<script src="config.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -257,7 +256,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 </div>
 
 <script>
-const API_BASE=(window.API_BASE||'').replace(/\/+$/,'');
+const API_BASE=(()=>{let b='';try{b=new URLSearchParams(location.search).get('api_base')||localStorage.getItem('api_base')||'';}catch(e){}
+  return b.trim().replace(/\/+$/,'');})();   // ?api_base=... > địa chỉ lưu trên web > cùng địa chỉ trang
 function apiUrl(path){ return API_BASE+(path.startsWith('/')?'':'/')+path; }
 
 let curCam='';
